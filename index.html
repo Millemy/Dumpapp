@@ -11,6 +11,11 @@
     text-align: center;
   }
 
+  #score {
+    font-size: 22px;
+    margin-top: 10px;
+  }
+
   #board {
     display: grid;
     grid-template-columns: repeat(6, 60px);
@@ -27,6 +32,11 @@
     height: 60px;
     background: #ddd;
     border-radius: 6px;
+  }
+
+  .ghost {
+    outline: 3px dashed #000;
+    opacity: 0.5;
   }
 
   #blocks {
@@ -52,19 +62,22 @@
 <body>
 
 <h1>Block Blast 6×6</h1>
+<div id="score">Poeng: 0</div>
 
 <div id="board"></div>
 <div id="blocks"></div>
 
 <script>
 const SIZE = 6;
-const board = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
+const board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
 const boardDiv = document.getElementById("board");
 const blocksDiv = document.getElementById("blocks");
+const scoreDiv = document.getElementById("score");
 
 let draggedBlock = null;
+let score = 0;
 
-// ===== INIT BOARD =====
+// ===== INIT =====
 function initBoard() {
   boardDiv.innerHTML = "";
   for (let y = 0; y < SIZE; y++) {
@@ -73,8 +86,9 @@ function initBoard() {
       cell.className = "cell";
       cell.dataset.x = x;
       cell.dataset.y = y;
-      cell.addEventListener("dragover", e => e.preventDefault());
-      cell.addEventListener("drop", dropBlock);
+      cell.addEventListener("dragover", onDragOver);
+      cell.addEventListener("drop", onDrop);
+      cell.addEventListener("dragleave", clearGhost);
       boardDiv.appendChild(cell);
     }
   }
@@ -87,7 +101,7 @@ function randomColor() {
 // ===== BLOCKS =====
 function createRandomBlock() {
   return {
-    length: Math.floor(Math.random() * 4) + 2, // 2–5
+    length: Math.floor(Math.random() * 4) + 2,
     horizontal: Math.random() < 0.5,
     color: randomColor()
   };
@@ -111,6 +125,7 @@ function drawBlocks() {
       : `repeat(1, 50px)`;
 
     block.addEventListener("dragstart", () => draggedBlock = block);
+    block.addEventListener("dragend", clearGhost);
 
     for (let i = 0; i < data.length; i++) {
       const c = document.createElement("div");
@@ -123,8 +138,34 @@ function drawBlocks() {
   }
 }
 
+// ===== DRAG PREVIEW =====
+function onDragOver(e) {
+  e.preventDefault();
+  if (!draggedBlock) return;
+
+  clearGhost();
+
+  const x = +e.target.dataset.x;
+  const y = +e.target.dataset.y;
+  const { length, horizontal } = draggedBlock.data;
+
+  if (!canPlace(x, y, length, horizontal)) return;
+
+  for (let i = 0; i < length; i++) {
+    const nx = x + (horizontal ? i : 0);
+    const ny = y + (horizontal ? 0 : i);
+    const index = ny * SIZE + nx;
+    boardDiv.children[index].classList.add("ghost");
+  }
+}
+
+function clearGhost() {
+  [...boardDiv.children].forEach(c => c.classList.remove("ghost"));
+}
+
 // ===== DROP =====
-function dropBlock(e) {
+function onDrop(e) {
+  e.preventDefault();
   if (!draggedBlock) return;
 
   const x = +e.target.dataset.x;
@@ -137,19 +178,22 @@ function dropBlock(e) {
     const nx = x + (horizontal ? i : 0);
     const ny = y + (horizontal ? 0 : i);
     board[ny][nx] = color;
+    score += 10;
   }
 
   draggedBlock.remove();
   draggedBlock = null;
 
-  clearLines();
+  const linesCleared = clearLines();
+  score += linesCleared * 100;
+
+  updateScore();
   redrawBoard();
 
-  if (blocksDiv.children.length === 0) {
-    drawBlocks();
-  }
+  if (blocksDiv.children.length === 0) drawBlocks();
 }
 
+// ===== LOGIC =====
 function canPlace(x, y, length, horizontal) {
   for (let i = 0; i < length; i++) {
     const nx = x + (horizontal ? i : 0);
@@ -159,48 +203,34 @@ function canPlace(x, y, length, horizontal) {
   return true;
 }
 
-// ===== CLEAR 6 IN A ROW (FARGE UVIKTIG) =====
 function clearLines() {
   const clear = new Set();
+  let lines = 0;
 
-  // Horisontal
   for (let y = 0; y < SIZE; y++) {
-    let count = 0;
-    for (let x = 0; x < SIZE; x++) {
-      if (board[y][x]) {
-        count++;
-        if (count === 6) {
-          for (let i = 0; i < 6; i++) {
-            clear.add(`${y},${x - i}`);
-          }
-        }
-      } else {
-        count = 0;
-      }
+    if (board[y].every(cell => cell)) {
+      lines++;
+      for (let x = 0; x < SIZE; x++) clear.add(`${y},${x}`);
     }
   }
 
-  // Vertikal
   for (let x = 0; x < SIZE; x++) {
-    let count = 0;
+    let full = true;
     for (let y = 0; y < SIZE; y++) {
-      if (board[y][x]) {
-        count++;
-        if (count === 6) {
-          for (let i = 0; i < 6; i++) {
-            clear.add(`${y - i},${x}`);
-          }
-        }
-      } else {
-        count = 0;
-      }
+      if (!board[y][x]) full = false;
+    }
+    if (full) {
+      lines++;
+      for (let y = 0; y < SIZE; y++) clear.add(`${y},${x}`);
     }
   }
 
-  clear.forEach(pos => {
-    const [y, x] = pos.split(",").map(Number);
-    board[y][x] = false;
+  clear.forEach(p => {
+    const [y, x] = p.split(",").map(Number);
+    board[y][x] = null;
   });
+
+  return lines;
 }
 
 // ===== RENDER =====
@@ -213,6 +243,10 @@ function redrawBoard() {
       i++;
     }
   }
+}
+
+function updateScore() {
+  scoreDiv.textContent = `Poeng: ${score}`;
 }
 
 // ===== START =====
