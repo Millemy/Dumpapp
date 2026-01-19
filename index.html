@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<title>6x6 Blokkspill</title>
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    background: #f4f4f4;
+  }
+
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(6, 60px);
+    grid-template-rows: repeat(6, 60px);
+    gap: 4px;
+    margin: 20px auto;
+    width: max-content;
+  }
+
+  .cell {
+    width: 60px;
+    height: 60px;
+    background: #ddd;
+    border-radius: 6px;
+  }
+
+  button {
+    padding: 10px 20px;
+    font-size: 16px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<h1>Blokkspill 6×6</h1>
+<button onclick="addRandomBlock()">Legg til blokk</button>
+
+<div id="grid"></div>
+
+<script>
+  const SIZE = 6;
+  const grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+  const gridDiv = document.getElementById("grid");
+
+  function drawGrid() {
+    gridDiv.innerHTML = "";
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        if (grid[y][x]) {
+          cell.style.background = grid[y][x];
+        }
+        gridDiv.appendChild(cell);
+      }
+    }
+  }
+
+  function randomColor() {
+    return `hsl(${Math.random() * 360}, 70%, 60%)`;
+  }
+
+  function addRandomBlock() {
+    const length = Math.floor(Math.random() * 4) + 2; // 2–5
+    const horizontal = Math.random() < 0.5;
+    const color = randomColor();
+
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const x = Math.floor(Math.random() * SIZE);
+      const y = Math.floor(Math.random() * SIZE);
+
+      if (canPlace(x, y, length, horizontal)) {
+        for (let i = 0; i < length; i++) {
+          const nx = x + (horizontal ? i : 0);
+          const ny = y + (horizontal ? 0 : i);
+          grid[ny][nx] = color;
+        }
+        break;
+      }
+    }
+
+    clearLines();
+    drawGrid();
+  }
+
+  function canPlace(x, y, length, horizontal) {
+    for (let i = 0; i < length; i++) {
+      const nx = x + (horizontal ? i : 0);
+      const ny = y + (horizontal ? 0 : i);
+      if (nx >= SIZE || ny >= SIZE || grid[ny][nx]) return false;
+    }
+    return true;
+  }
+
+  function clearLines() {
+    const toClear = new Set();
+
+    // Horisontalt
+    for (let y = 0; y < SIZE; y++) {
+      let color = grid[y][0];
+      let count = 1;
+      for (let x = 1; x <= SIZE; x++) {
+        if (x < SIZE && grid[y][x] === color && color) {
+          count++;
+        } else {
+          if (count === 6 && color) {
+            for (let i = x - count; i < x; i++) {
+              toClear.add(`${y},${i}`);
+            }
+          }
+          color = x < SIZE ? grid[y][x] : null;
+          count = 1;
+        }
+      }
+    }
+
+    // Vertikalt
+    for (let x = 0; x < SIZE; x++) {
+      let color = grid[0][x];
+      let count = 1;
+      for (let y = 1; y <= SIZE; y++) {
+        if (y < SIZE && grid[y][x] === color && color) {
+          count++;
+        } else {
+          if (count === 6 && color) {
+            for (let i = y - count; i < y; i++) {
+              toClear.add(`${i},${x}`);
+            }
+          }
+          color = y < SIZE ? grid[y][x] : null;
+          count = 1;
+        }
+      }
+    }
+
+    // Fjern blokker
+    toClear.forEach(pos => {
+      const [y, x] = pos.split(",").map(Number);
+      grid[y][x] = null;
+    });
+  }
+
+  drawGrid();
+</script>
+
+</body>
+</html>
