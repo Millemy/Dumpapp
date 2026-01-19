@@ -2,21 +2,23 @@
 <html lang="no">
 <head>
 <meta charset="UTF-8">
-<title>6x6 Blokkspill</title>
+<title>Block Blast 6x6</title>
 
 <style>
   body {
     font-family: Arial, sans-serif;
+    background: #f2f2f2;
     text-align: center;
-    background: #f4f4f4;
   }
 
-  #grid {
+  #board {
     display: grid;
     grid-template-columns: repeat(6, 60px);
     grid-template-rows: repeat(6, 60px);
     gap: 4px;
     margin: 20px auto;
+    background: #aaa;
+    padding: 4px;
     width: max-content;
   }
 
@@ -27,124 +29,195 @@
     border-radius: 6px;
   }
 
-  button {
-    padding: 10px 20px;
-    font-size: 16px;
-    cursor: pointer;
+  #blocks {
+    display: flex;
+    justify-content: center;
+    gap: 30px;
+    margin-top: 20px;
+  }
+
+  .block {
+    display: grid;
+    gap: 4px;
+    cursor: grab;
+  }
+
+  .block-cell {
+    width: 50px;
+    height: 50px;
+    border-radius: 6px;
   }
 </style>
 </head>
 <body>
 
-<h1>Blokkspill 6×6</h1>
-<button onclick="addRandomBlock()">Legg til blokk</button>
+<h1>Block Blast 6×6</h1>
 
-<div id="grid"></div>
+<div id="board"></div>
+<div id="blocks"></div>
 
 <script>
-  const SIZE = 6;
-  const grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
-  const gridDiv = document.getElementById("grid");
+const SIZE = 6;
+const board = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
+const boardDiv = document.getElementById("board");
+const blocksDiv = document.getElementById("blocks");
 
-  function drawGrid() {
-    gridDiv.innerHTML = "";
-    for (let y = 0; y < SIZE; y++) {
-      for (let x = 0; x < SIZE; x++) {
-        const cell = document.createElement("div");
-        cell.className = "cell";
-        if (grid[y][x]) {
-          cell.style.background = grid[y][x];
-        }
-        gridDiv.appendChild(cell);
-      }
-    }
-  }
+let draggedBlock = null;
 
-  function randomColor() {
-    return `hsl(${Math.random() * 360}, 70%, 60%)`;
-  }
-
-  function addRandomBlock() {
-    const length = Math.floor(Math.random() * 4) + 2; // 2–5
-    const horizontal = Math.random() < 0.5;
-    const color = randomColor();
-
-    for (let attempt = 0; attempt < 50; attempt++) {
-      const x = Math.floor(Math.random() * SIZE);
-      const y = Math.floor(Math.random() * SIZE);
-
-      if (canPlace(x, y, length, horizontal)) {
-        for (let i = 0; i < length; i++) {
-          const nx = x + (horizontal ? i : 0);
-          const ny = y + (horizontal ? 0 : i);
-          grid[ny][nx] = color;
-        }
-        break;
-      }
-    }
-
-    clearLines();
-    drawGrid();
-  }
-
-  function canPlace(x, y, length, horizontal) {
-    for (let i = 0; i < length; i++) {
-      const nx = x + (horizontal ? i : 0);
-      const ny = y + (horizontal ? 0 : i);
-      if (nx >= SIZE || ny >= SIZE || grid[ny][nx]) return false;
-    }
-    return true;
-  }
-
-  function clearLines() {
-    const toClear = new Set();
-
-    // Horisontalt
-    for (let y = 0; y < SIZE; y++) {
-      let color = grid[y][0];
-      let count = 1;
-      for (let x = 1; x <= SIZE; x++) {
-        if (x < SIZE && grid[y][x] === color && color) {
-          count++;
-        } else {
-          if (count === 6 && color) {
-            for (let i = x - count; i < x; i++) {
-              toClear.add(`${y},${i}`);
-            }
-          }
-          color = x < SIZE ? grid[y][x] : null;
-          count = 1;
-        }
-      }
-    }
-
-    // Vertikalt
+// ===== INIT BOARD =====
+function initBoard() {
+  boardDiv.innerHTML = "";
+  for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
-      let color = grid[0][x];
-      let count = 1;
-      for (let y = 1; y <= SIZE; y++) {
-        if (y < SIZE && grid[y][x] === color && color) {
-          count++;
-        } else {
-          if (count === 6 && color) {
-            for (let i = y - count; i < y; i++) {
-              toClear.add(`${i},${x}`);
-            }
-          }
-          color = y < SIZE ? grid[y][x] : null;
-          count = 1;
-        }
-      }
+      const cell = document.createElement("div");
+      cell.className = "cell";
+      cell.dataset.x = x;
+      cell.dataset.y = y;
+      cell.addEventListener("dragover", e => e.preventDefault());
+      cell.addEventListener("drop", dropBlock);
+      boardDiv.appendChild(cell);
+    }
+  }
+}
+
+function randomColor() {
+  return `hsl(${Math.random() * 360}, 70%, 60%)`;
+}
+
+// ===== BLOCKS =====
+function createRandomBlock() {
+  return {
+    length: Math.floor(Math.random() * 4) + 2, // 2–5
+    horizontal: Math.random() < 0.5,
+    color: randomColor()
+  };
+}
+
+function drawBlocks() {
+  blocksDiv.innerHTML = "";
+  for (let i = 0; i < 3; i++) {
+    const data = createRandomBlock();
+    const block = document.createElement("div");
+    block.className = "block";
+    block.draggable = true;
+    block.data = data;
+
+    block.style.gridTemplateColumns = data.horizontal
+      ? `repeat(${data.length}, 50px)`
+      : `repeat(1, 50px)`;
+
+    block.style.gridTemplateRows = !data.horizontal
+      ? `repeat(${data.length}, 50px)`
+      : `repeat(1, 50px)`;
+
+    block.addEventListener("dragstart", () => draggedBlock = block);
+
+    for (let i = 0; i < data.length; i++) {
+      const c = document.createElement("div");
+      c.className = "block-cell";
+      c.style.background = data.color;
+      block.appendChild(c);
     }
 
-    // Fjern blokker
-    toClear.forEach(pos => {
-      const [y, x] = pos.split(",").map(Number);
-      grid[y][x] = null;
-    });
+    blocksDiv.appendChild(block);
+  }
+}
+
+// ===== DROP =====
+function dropBlock(e) {
+  if (!draggedBlock) return;
+
+  const x = +e.target.dataset.x;
+  const y = +e.target.dataset.y;
+  const { length, horizontal, color } = draggedBlock.data;
+
+  if (!canPlace(x, y, length, horizontal)) return;
+
+  for (let i = 0; i < length; i++) {
+    const nx = x + (horizontal ? i : 0);
+    const ny = y + (horizontal ? 0 : i);
+    board[ny][nx] = color;
   }
 
-  drawGrid();
+  draggedBlock.remove();
+  draggedBlock = null;
+
+  clearLines();
+  redrawBoard();
+
+  if (blocksDiv.children.length === 0) {
+    drawBlocks();
+  }
+}
+
+function canPlace(x, y, length, horizontal) {
+  for (let i = 0; i < length; i++) {
+    const nx = x + (horizontal ? i : 0);
+    const ny = y + (horizontal ? 0 : i);
+    if (nx >= SIZE || ny >= SIZE || board[ny][nx]) return false;
+  }
+  return true;
+}
+
+// ===== CLEAR 6 IN A ROW (FARGE UVIKTIG) =====
+function clearLines() {
+  const clear = new Set();
+
+  // Horisontal
+  for (let y = 0; y < SIZE; y++) {
+    let count = 0;
+    for (let x = 0; x < SIZE; x++) {
+      if (board[y][x]) {
+        count++;
+        if (count === 6) {
+          for (let i = 0; i < 6; i++) {
+            clear.add(`${y},${x - i}`);
+          }
+        }
+      } else {
+        count = 0;
+      }
+    }
+  }
+
+  // Vertikal
+  for (let x = 0; x < SIZE; x++) {
+    let count = 0;
+    for (let y = 0; y < SIZE; y++) {
+      if (board[y][x]) {
+        count++;
+        if (count === 6) {
+          for (let i = 0; i < 6; i++) {
+            clear.add(`${y - i},${x}`);
+          }
+        }
+      } else {
+        count = 0;
+      }
+    }
+  }
+
+  clear.forEach(pos => {
+    const [y, x] = pos.split(",").map(Number);
+    board[y][x] = false;
+  });
+}
+
+// ===== RENDER =====
+function redrawBoard() {
+  const cells = boardDiv.children;
+  let i = 0;
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      cells[i].style.background = board[y][x] || "#ddd";
+      i++;
+    }
+  }
+}
+
+// ===== START =====
+initBoard();
+drawBlocks();
 </script>
 
 </body>
