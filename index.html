@@ -1,154 +1,7 @@
-<!DOCTYPE html>
-<html lang="no">
-<head>
-<meta charset="UTF-8">
-<title>Block Blast Ultimate</title>
-
-<style>
-:root {
-  --bg: #111;
-  --cell: #1e1e1e;
-  --text: #fff;
-  --board: #333;
-}
-
-.light {
-  --bg: #f2f2f2;
-  --cell: #ddd;
-  --text: #000;
-  --board: #bbb;
-}
-
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  text-align: center;
-}
-
-h1 { margin: 10px 0; }
-
-#hud {
-  display: flex;
-  justify-content: center;
-  gap: 30px;
-  align-items: center;
-}
-
-button {
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: none;
-  cursor: pointer;
-}
-
-#board {
-  display: grid;
-  grid-template-columns: repeat(10, 42px);
-  grid-template-rows: repeat(10, 42px);
-  gap: 4px;
-  margin: 20px auto;
-  background: var(--board);
-  padding: 6px;
-  border-radius: 10px;
-  width: max-content;
-}
-
-#board.shake {
-  animation: shake 0.4s;
-}
-
-@keyframes shake {
-  0%{transform:translate(0)}
-  25%{transform:translate(-6px,0)}
-  50%{transform:translate(6px,0)}
-  75%{transform:translate(-6px,0)}
-  100%{transform:translate(0)}
-}
-
-.cell {
-  width: 42px;
-  height: 42px;
-  background: var(--cell);
-  border-radius: 6px;
-  transition: transform 0.2s;
-}
-
-.cell.clear {
-  animation: pop 0.25s forwards;
-}
-
-@keyframes pop {
-  to { transform: scale(0); opacity: 0; }
-}
-
-.ghost {
-  outline: 2px dashed #fff;
-  opacity: 0.4;
-}
-
-#blocks {
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-}
-
-.block {
-  display: grid;
-  gap: 4px;
-  touch-action: none;
-}
-
-.block-cell {
-  width: 38px;
-  height: 38px;
-  border-radius: 6px;
-}
-
-#pauseMenu {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.7);
-  display: none;
-  justify-content: center;
-  align-items: center;
-}
-
-#pauseMenu div {
-  background: var(--bg);
-  padding: 30px;
-  border-radius: 10px;
-}
-</style>
-</head>
-<body>
-
-<h1>🧱 Block Blast Ultimate</h1>
-
-<div id="hud">
-  <div id="score">Poeng: 0</div>
-  <div id="highscore">Highscore: 0</div>
-  <div id="combo">Combo: x1</div>
-  <button id="pauseBtn">⏸</button>
-  <button id="themeBtn">🌗</button>
-</div>
-
-<div id="board"></div>
-<div id="blocks"></div>
-
-<div id="pauseMenu">
-  <div>
-    <h2>Pause</h2>
-    <button onclick="resume()">Fortsett</button><br><br>
-    <button onclick="resetGame()">Restart</button>
-  </div>
-</div>
-
 <script>
 const SIZE = 10;
-let board, score=0, combo=1, draggedBlock=null, paused=false;
-let highscore = localStorage.highscore||0;
+let board, score=0, combo=1, highscore=localStorage.highscore||0;
+let dragged=null, dragGhost=null, paused=false;
 
 const boardDiv = document.getElementById("board");
 const blocksDiv = document.getElementById("blocks");
@@ -164,20 +17,13 @@ const SHAPES = [
  [[0,0],[1,0],[2,0],[3,0],[4,0]]
 ];
 
-const audio = new (window.AudioContext||webkitAudioContext)();
-function sound(f,t=0.1){
-  const o=audio.createOscillator(),g=audio.createGain();
-  o.frequency.value=f; o.connect(g); g.connect(audio.destination);
-  o.start(); g.gain.exponentialRampToValueAtTime(0.001,audio.currentTime+t);
-}
-
 function randomColor(){ return `hsl(${Math.random()*360},70%,60%)`; }
 
+// ===== INIT =====
 function resetGame(){
   board=Array.from({length:SIZE},()=>Array(SIZE).fill(null));
   score=0; combo=1;
   initBoard(); drawBlocks(); updateHUD();
-  paused=false;
 }
 
 function initBoard(){
@@ -187,68 +33,98 @@ function initBoard(){
       const c=document.createElement("div");
       c.className="cell";
       c.dataset.x=x; c.dataset.y=y;
-      c.addEventListener("pointerover",hover);
-      c.addEventListener("pointerup",drop);
       boardDiv.appendChild(c);
     }
 }
 
+// ===== BLOKKER =====
 function drawBlocks(){
   blocksDiv.innerHTML="";
   for(let i=0;i<3;i++){
     const shape=SHAPES[Math.floor(Math.random()*SHAPES.length)];
-    const b=document.createElement("div");
-    b.className="block";
-    b.data={shape,color:randomColor()};
-    b.addEventListener("pointerdown",()=>draggedBlock=b);
+    const block=document.createElement("div");
+    block.className="block";
+    block.data={shape,color:randomColor()};
+    block.style.touchAction="none";
+
     const maxX=Math.max(...shape.map(p=>p[0]));
     const maxY=Math.max(...shape.map(p=>p[1]));
-    b.style.gridTemplateColumns=`repeat(${maxX+1},38px)`;
-    b.style.gridTemplateRows=`repeat(${maxY+1},38px)`;
+    block.style.gridTemplateColumns=`repeat(${maxX+1},38px)`;
+    block.style.gridTemplateRows=`repeat(${maxY+1},38px)`;
+
     shape.forEach(([x,y])=>{
       const c=document.createElement("div");
       c.className="block-cell";
-      c.style.background=b.data.color;
+      c.style.background=block.data.color;
       c.style.gridColumn=x+1;
       c.style.gridRow=y+1;
-      b.appendChild(c);
+      block.appendChild(c);
     });
-    blocksDiv.appendChild(b);
+
+    block.addEventListener("pointerdown", startDrag);
+    blocksDiv.appendChild(block);
   }
 }
 
-function hover(e){
-  if(!draggedBlock||paused)return;
+// ===== DRAG =====
+function startDrag(e){
+  if(paused) return;
+  dragged=e.currentTarget;
+  dragged.setPointerCapture(e.pointerId);
+
+  // lag visuell ghost som følger fingeren
+  dragGhost=dragged.cloneNode(true);
+  dragGhost.style.position="fixed";
+  dragGhost.style.pointerEvents="none";
+  dragGhost.style.opacity="0.8";
+  dragGhost.style.zIndex=1000;
+  document.body.appendChild(dragGhost);
+
+  moveGhost(e);
+  document.addEventListener("pointermove", moveGhost);
+  document.addEventListener("pointerup", endDrag);
+}
+
+function moveGhost(e){
+  dragGhost.style.left=e.clientX-30+"px";
+  dragGhost.style.top=e.clientY-30+"px";
   clearGhost();
-  const x=+e.target.dataset.x,y=+e.target.dataset.y;
-  if(canPlace(x,y,draggedBlock.data.shape))
-    draggedBlock.data.shape.forEach(([dx,dy])=>{
+
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  if(!el || !el.classList.contains("cell")) return;
+
+  const x=+el.dataset.x, y=+el.dataset.y;
+  if(canPlace(x,y,dragged.data.shape)){
+    dragged.data.shape.forEach(([dx,dy])=>{
       boardDiv.children[(y+dy)*SIZE+(x+dx)].classList.add("ghost");
     });
+  }
 }
 
-function drop(e){
-  if(!draggedBlock||paused)return;
-  const x=+e.target.dataset.x,y=+e.target.dataset.y;
-  const {shape,color}=draggedBlock.data;
-  if(!canPlace(x,y,shape))return;
+function endDrag(e){
+  document.removeEventListener("pointermove", moveGhost);
+  document.removeEventListener("pointerup", endDrag);
+  dragGhost.remove(); dragGhost=null;
 
-  let placed=0;
-  shape.forEach(([dx,dy])=>{
-    board[y+dy][x+dx]=color; placed++;
-  });
-
-  draggedBlock.remove(); draggedBlock=null;
-  const lines=clearLines();
-
-  if(lines>0){
-    combo++;
-    score+=placed*10 + (lines*lines)*100 + combo*150;
-    sound(200,0.2);
-  } else {
-    combo=1;
-    score+=placed*10;
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  if(el && el.classList.contains("cell")){
+    const x=+el.dataset.x, y=+el.dataset.y;
+    placeBlock(x,y);
   }
+  clearGhost();
+}
+
+function placeBlock(x,y){
+  const {shape,color}=dragged.data;
+  if(!canPlace(x,y,shape)) return;
+
+  let placed=shape.length;
+  shape.forEach(([dx,dy])=>board[y+dy][x+dx]=color);
+  dragged.remove(); dragged=null;
+
+  const lines=clearLines();
+  combo = lines>0 ? combo+1 : 1;
+  score += placed*10 + lines*lines*100 + (lines?combo*150:0);
 
   redraw(); updateHUD();
 
@@ -256,16 +132,16 @@ function drop(e){
     drawBlocks();
     if(!hasMoves()){
       boardDiv.classList.add("shake");
-      sound(80,0.5);
-      setTimeout(()=>alert("Game Over!"),300);
-      setTimeout(resetGame,500);
+      setTimeout(()=>alert("Game Over"),300);
+      setTimeout(resetGame,400);
     }
   }
 }
 
+// ===== LOGIKK =====
 function canPlace(x,y,shape){
   return shape.every(([dx,dy])=>{
-    const nx=x+dx,ny=y+dy;
+    const nx=x+dx, ny=y+dy;
     return nx>=0&&ny>=0&&nx<SIZE&&ny<SIZE&&!board[ny][nx];
   });
 }
@@ -274,18 +150,12 @@ function clearLines(){
   let count=0;
   for(let y=0;y<SIZE;y++)
     if(board[y].every(Boolean)){
-      for(let x=0;x<SIZE;x++){
-        boardDiv.children[y*SIZE+x].classList.add("clear");
-        board[y][x]=null;
-      }
+      for(let x=0;x<SIZE;x++) board[y][x]=null;
       count++;
     }
   for(let x=0;x<SIZE;x++)
     if(board.every(r=>r[x])){
-      for(let y=0;y<SIZE;y++){
-        boardDiv.children[y*SIZE+x].classList.add("clear");
-        board[y][x]=null;
-      }
+      for(let y=0;y<SIZE;y++) board[y][x]=null;
       count++;
     }
   return count;
@@ -295,7 +165,7 @@ function hasMoves(){
   return [...blocksDiv.children].some(b=>{
     for(let y=0;y<SIZE;y++)
       for(let x=0;x<SIZE;x++)
-        if(canPlace(x,y,b.data.shape))return true;
+        if(canPlace(x,y,b.data.shape)) return true;
     return false;
   });
 }
@@ -319,24 +189,5 @@ function clearGhost(){
   [...boardDiv.children].forEach(c=>c.classList.remove("ghost"));
 }
 
-function resume(){
-  paused=false;
-  document.getElementById("pauseMenu").style.display="none";
-}
-
-document.getElementById("pauseBtn").onclick=()=>{
-  paused=true;
-  document.getElementById("pauseMenu").style.display="flex";
-};
-
-document.getElementById("themeBtn").onclick=()=>{
-  document.body.classList.toggle("light");
-  localStorage.theme=document.body.classList.contains("light");
-};
-
-if(localStorage.theme==="true") document.body.classList.add("light");
-
 resetGame();
 </script>
-</body>
-</html>
