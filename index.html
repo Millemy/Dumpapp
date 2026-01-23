@@ -1,7 +1,7 @@
 <script>
 const SIZE = 10;
 let board, score=0, combo=1, highscore=localStorage.highscore||0;
-let dragged=null, dragGhost=null, paused=false;
+let dragged=null, paused=false;
 
 const boardDiv = document.getElementById("board");
 const blocksDiv = document.getElementById("blocks");
@@ -69,31 +69,40 @@ function drawBlocks(){
 // ===== DRAG =====
 function startDrag(e){
   if(paused) return;
-  dragged=e.currentTarget;
+  e.preventDefault();
+
+  dragged = e.currentTarget;
   dragged.setPointerCapture(e.pointerId);
 
-  // lag visuell ghost som følger fingeren
-  dragGhost=dragged.cloneNode(true);
-  dragGhost.style.position="fixed";
-  dragGhost.style.pointerEvents="none";
-  dragGhost.style.opacity="0.8";
-  dragGhost.style.zIndex=1000;
-  document.body.appendChild(dragGhost);
+  const rect = dragged.getBoundingClientRect();
+  dragged._start = {
+    x: rect.left,
+    y: rect.top,
+    parent: dragged.parentElement,
+    next: dragged.nextSibling
+  };
 
-  moveGhost(e);
-  document.addEventListener("pointermove", moveGhost);
+  dragged.style.position = "fixed";
+  dragged.style.left = rect.left + "px";
+  dragged.style.top  = rect.top  + "px";
+  dragged.style.zIndex = 1000;
+  dragged.style.pointerEvents = "none";
+
+  moveDrag(e);
+  document.addEventListener("pointermove", moveDrag);
   document.addEventListener("pointerup", endDrag);
 }
 
-function moveGhost(e){
-  dragGhost.style.left=e.clientX-30+"px";
-  dragGhost.style.top=e.clientY-30+"px";
+function moveDrag(e){
+  dragged.style.left = e.clientX - dragged.offsetWidth / 2 + "px";
+  dragged.style.top  = e.clientY - dragged.offsetHeight / 2 + "px";
+
   clearGhost();
 
-  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const el = document.elementFromPoint(e.clientX, e.clientY);
   if(!el || !el.classList.contains("cell")) return;
 
-  const x=+el.dataset.x, y=+el.dataset.y;
+  const x = +el.dataset.x, y = +el.dataset.y;
   if(canPlace(x,y,dragged.data.shape)){
     dragged.data.shape.forEach(([dx,dy])=>{
       boardDiv.children[(y+dy)*SIZE+(x+dx)].classList.add("ghost");
@@ -102,29 +111,45 @@ function moveGhost(e){
 }
 
 function endDrag(e){
-  document.removeEventListener("pointermove", moveGhost);
+  document.removeEventListener("pointermove", moveDrag);
   document.removeEventListener("pointerup", endDrag);
-  dragGhost.remove(); dragGhost=null;
 
-  const el=document.elementFromPoint(e.clientX,e.clientY);
+  dragged.style.pointerEvents = "";
+
+  const el = document.elementFromPoint(e.clientX, e.clientY);
   if(el && el.classList.contains("cell")){
     const x=+el.dataset.x, y=+el.dataset.y;
-    placeBlock(x,y);
+    if(canPlace(x,y,dragged.data.shape)){
+      dragged.style.position="";
+      dragged.style.left="";
+      dragged.style.top="";
+      dragged.style.zIndex="";
+      placeBlock(x,y);
+      clearGhost();
+      return;
+    }
   }
+
+  // reset hvis ugyldig
+  const s = dragged._start;
+  dragged.style.position="";
+  dragged.style.left="";
+  dragged.style.top="";
+  dragged.style.zIndex="";
+  s.parent.insertBefore(dragged, s.next);
+  dragged=null;
   clearGhost();
 }
 
+// ===== GAME LOGIKK =====
 function placeBlock(x,y){
   const {shape,color}=dragged.data;
-  if(!canPlace(x,y,shape)) return;
-
-  let placed=shape.length;
   shape.forEach(([dx,dy])=>board[y+dy][x+dx]=color);
   dragged.remove(); dragged=null;
 
   const lines=clearLines();
   combo = lines>0 ? combo+1 : 1;
-  score += placed*10 + lines*lines*100 + (lines?combo*150:0);
+  score += shape.length*10 + lines*lines*100 + (lines?combo*150:0);
 
   redraw(); updateHUD();
 
@@ -138,7 +163,6 @@ function placeBlock(x,y){
   }
 }
 
-// ===== LOGIKK =====
 function canPlace(x,y,shape){
   return shape.every(([dx,dy])=>{
     const nx=x+dx, ny=y+dy;
@@ -150,8 +174,7 @@ function clearLines(){
   let count=0;
   for(let y=0;y<SIZE;y++)
     if(board[y].every(Boolean)){
-      for(let x=0;x<SIZE;x++) board[y][x]=null;
-      count++;
+      board[y].fill(null); count++;
     }
   for(let x=0;x<SIZE;x++)
     if(board.every(r=>r[x])){
