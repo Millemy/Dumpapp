@@ -39,7 +39,7 @@ body{
 }
 
 .cell.ghost{
-  background-color: rgba(255, 255, 255, 0.3); /* Lysere bakgrunn i stedet for dashed */
+  background-color: rgba(255, 255, 255, 0.3);
 }
 
 #blocks{ display:flex; gap:12px; margin-bottom:20px; }
@@ -200,7 +200,6 @@ function endDrag(e) {
 
   const el = document.elementFromPoint(e.clientX, e.clientY);
 
-  // RESET POSISJON FØR PLASSERING (VIKTIG)
   dragged.style.position = "";
   dragged.style.left = "";
   dragged.style.top = "";
@@ -215,7 +214,6 @@ function endDrag(e) {
     }
   }
 
-  // ugyldig plassering → tilbake
   dragged._start.parent.insertBefore(dragged, dragged._start.next);
   dragged = null;
   clearGhost();
@@ -224,9 +222,96 @@ function endDrag(e) {
 // ===== GAME =====
 function placeBlock(x, y) {
   const { shape, color } = dragged.data;
-  shape.forEach(([dx, dy]) => board[y + dy][x + dx] = color);
+
+  shape.forEach(([dx, dy]) => {
+    board[y + dy][x + dx] = color;
+  });
+
   dragged.remove();
   dragged = null;
 
-  const lines = clearLines();
- 
+  clearLines();
+  drawBoard();
+
+  if (blocksDiv.children.length === 0) {
+    drawBlocks();
+  }
+}
+
+function canPlace(x, y, shape) {
+  return shape.every(([dx, dy]) => {
+    const nx = x + dx;
+    const ny = y + dy;
+    return (
+      nx >= 0 &&
+      ny >= 0 &&
+      nx < SIZE &&
+      ny < SIZE &&
+      board[ny][nx] === null
+    );
+  });
+}
+
+function clearGhost() {
+  [...boardDiv.children].forEach(c => c.classList.remove("ghost"));
+}
+
+function clearLines() {
+  let cleared = 0;
+
+  for (let y = 0; y < SIZE; y++) {
+    if (board[y].every(cell => cell !== null)) {
+      board[y] = Array(SIZE).fill(null);
+      cleared++;
+    }
+  }
+
+  for (let x = 0; x < SIZE; x++) {
+    let full = true;
+    for (let y = 0; y < SIZE; y++) {
+      if (board[y][x] === null) {
+        full = false;
+        break;
+      }
+    }
+    if (full) {
+      for (let y = 0; y < SIZE; y++) board[y][x] = null;
+      cleared++;
+    }
+  }
+
+  if (cleared > 0) {
+    score += cleared * 10 * combo;
+    combo++;
+  } else {
+    combo = 1;
+  }
+
+  updateHUD();
+}
+
+function drawBoard() {
+  [...boardDiv.children].forEach((cell, i) => {
+    const x = i % SIZE;
+    const y = Math.floor(i / SIZE);
+    cell.style.background = board[y][x] ?? "var(--cell)";
+  });
+}
+
+function updateHUD() {
+  document.getElementById("score").textContent = "Poeng: " + score;
+  document.getElementById("combo").textContent = "Combo: x" + combo;
+
+  if (score > highscore) {
+    highscore = score;
+    localStorage.highscore = score;
+  }
+
+  document.getElementById("highscore").textContent = "Highscore: " + highscore;
+}
+
+resetGame();
+</script>
+
+</body>
+</html>
