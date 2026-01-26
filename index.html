@@ -38,7 +38,9 @@ body{
   border-radius:6px;
 }
 
-.cell.ghost{ outline:2px dashed #fff; }
+.cell.ghost{
+  background-color: rgba(255, 255, 255, 0.3); /* Lysere bakgrunn i stedet for dashed */
+}
 
 #blocks{ display:flex; gap:12px; margin-bottom:20px; }
 
@@ -78,66 +80,69 @@ body{
 <div id="blocks"></div>
 
 <script>
-const SIZE=10;
-let board, score=0, combo=1, highscore=localStorage.highscore||0;
-let dragged=null;
+const SIZE = 10;
+let board, score = 0, combo = 1, highscore = localStorage.highscore || 0;
+let dragged = null;
 
-const boardDiv=document.getElementById("board");
-const blocksDiv=document.getElementById("blocks");
+const boardDiv = document.getElementById("board");
+const blocksDiv = document.getElementById("blocks");
 
-const SHAPES=[
- [[0,0],[1,0]],
- [[0,0],[1,0],[2,0]],
- [[0,0],[0,1],[1,1]],
- [[0,0],[1,0],[0,1],[1,1]],
- [[0,0],[1,0],[2,0],[3,0]],
- [[0,0],[0,1],[0,2],[1,2]],
- [[0,0],[1,0],[2,0],[1,1]],
- [[0,0],[1,0],[2,0],[3,0],[4,0]]
+const SHAPES = [
+  [[0, 0], [1, 0]],
+  [[0, 0], [1, 0], [2, 0]],
+  [[0, 0], [0, 1], [1, 1]],
+  [[0, 0], [1, 0], [0, 1], [1, 1]],
+  [[0, 0], [1, 0], [2, 0], [3, 0]],
+  [[0, 0], [0, 1], [0, 2], [1, 2]],
+  [[0, 0], [1, 0], [2, 0], [1, 1]],
+  [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]]
 ];
 
-const randomColor=()=>`hsl(${Math.random()*360},70%,60%)`;
+const randomColor = () => `hsl(${Math.random() * 360}, 70%, 60%)`;
 
 // ===== INIT =====
-function resetGame(){
-  board=Array.from({length:SIZE},()=>Array(SIZE).fill(null));
-  score=0; combo=1;
-  initBoard(); drawBlocks(); updateHUD();
+function resetGame() {
+  board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+  score = 0;
+  combo = 1;
+  initBoard();
+  drawBlocks();
+  updateHUD();
 }
 
-function initBoard(){
-  boardDiv.innerHTML="";
-  for(let y=0;y<SIZE;y++)
-    for(let x=0;x<SIZE;x++){
-      const c=document.createElement("div");
-      c.className="cell";
-      c.dataset.x=x;
-      c.dataset.y=y;
+function initBoard() {
+  boardDiv.innerHTML = "";
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) {
+      const c = document.createElement("div");
+      c.className = "cell";
+      c.dataset.x = x;
+      c.dataset.y = y;
       boardDiv.appendChild(c);
     }
 }
 
 // ===== BLOKKER =====
-function drawBlocks(){
-  blocksDiv.innerHTML="";
-  for(let i=0;i<3;i++){
-    const shape=SHAPES[Math.floor(Math.random()*SHAPES.length)];
-    const block=document.createElement("div");
-    block.className="block";
-    block.data={shape,color:randomColor()};
-    block.style.touchAction="none";
+function drawBlocks() {
+  blocksDiv.innerHTML = "";
+  for (let i = 0; i < 3; i++) {
+    const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+    const block = document.createElement("div");
+    block.className = "block";
+    block.data = { shape, color: randomColor() };
+    block.style.touchAction = "none";
 
-    const maxX=Math.max(...shape.map(p=>p[0]));
-    const maxY=Math.max(...shape.map(p=>p[1]));
-    block.style.gridTemplateColumns=`repeat(${maxX+1},38px)`;
-    block.style.gridTemplateRows=`repeat(${maxY+1},38px)`;
+    const maxX = Math.max(...shape.map(p => p[0]));
+    const maxY = Math.max(...shape.map(p => p[1]));
+    block.style.gridTemplateColumns = `repeat(${maxX + 1}, 38px)`;
+    block.style.gridTemplateRows = `repeat(${maxY + 1}, 38px)`;
 
-    shape.forEach(([x,y])=>{
-      const c=document.createElement("div");
-      c.className="block-cell";
-      c.style.background=block.data.color;
-      c.style.gridColumn=x+1;
-      c.style.gridRow=y+1;
+    shape.forEach(([x, y]) => {
+      const c = document.createElement("div");
+      c.className = "block-cell";
+      c.style.background = block.data.color;
+      c.style.gridColumn = x + 1;
+      c.style.gridRow = y + 1;
       block.appendChild(c);
     });
 
@@ -147,61 +152,64 @@ function drawBlocks(){
 }
 
 // ===== DRAG =====
-function startDrag(e){
+function startDrag(e) {
   e.preventDefault();
-  dragged=e.currentTarget;
+  dragged = e.currentTarget;
   dragged.setPointerCapture(e.pointerId);
 
-  const rect=dragged.getBoundingClientRect();
-  dragged._start={ parent:dragged.parentElement, next:dragged.nextSibling };
+  const rect = dragged.getBoundingClientRect();
+  dragged._start = {
+    parent: dragged.parentElement,
+    next: dragged.nextSibling
+  };
 
-  dragged.style.position="fixed";
-  dragged.style.left=rect.left+"px";
-  dragged.style.top=rect.top+"px";
-  dragged.style.zIndex=1000;
-  dragged.style.pointerEvents="none";
+  dragged.style.position = "fixed";
+  dragged.style.left = rect.left + "px";
+  dragged.style.top = rect.top + "px";
+  dragged.style.zIndex = 1000;
+  dragged.style.pointerEvents = "none";
 
   moveDrag(e);
   document.addEventListener("pointermove", moveDrag);
   document.addEventListener("pointerup", endDrag);
 }
 
-function moveDrag(e){
-  dragged.style.left=e.clientX-dragged.offsetWidth/2+"px";
-  dragged.style.top=e.clientY-dragged.offsetHeight/2+"px";
+function moveDrag(e) {
+  dragged.style.left = e.clientX - dragged.offsetWidth / 2 + "px";
+  dragged.style.top = e.clientY - dragged.offsetHeight / 2 + "px";
 
   clearGhost();
 
-  const el=document.elementFromPoint(e.clientX,e.clientY);
-  if(!el?.classList.contains("cell")) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  if (!el?.classList.contains("cell")) return;
 
-  const x=+el.dataset.x, y=+el.dataset.y;
-  if(canPlace(x,y,dragged.data.shape)){
-    dragged.data.shape.forEach(([dx,dy])=>{
-      boardDiv.children[(y+dy)*SIZE+(x+dx)].classList.add("ghost");
+  const x = +el.dataset.x, y = +el.dataset.y;
+  if (canPlace(x, y, dragged.data.shape)) {
+    dragged.data.shape.forEach(([dx, dy]) => {
+      boardDiv.children[(y + dy) * SIZE + (x + dx)].classList.add("ghost");
     });
   }
 }
 
-function endDrag(e){
+function endDrag(e) {
   document.removeEventListener("pointermove", moveDrag);
   document.removeEventListener("pointerup", endDrag);
 
   dragged.releasePointerCapture(e.pointerId);
-  dragged.style.pointerEvents="";
+  dragged.style.pointerEvents = "";
 
-  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const el = document.elementFromPoint(e.clientX, e.clientY);
 
   // RESET POSISJON FØR PLASSERING (VIKTIG)
-  dragged.style.position="";
-  dragged.style.left="";
-  dragged.style.top="";
-  dragged.style.zIndex="";
+  dragged.style.position = "";
+  dragged.style.left = "";
+  dragged.style.top = "";
+  dragged.style.zIndex = "";
 
-  if(el?.classList.contains("cell")){
-    const x=+el.dataset.x, y=+el.dataset.y;
-    if(canPlace(x,y,dragged.data.shape)){
-      placeBlock(x,y);
+  if (el?.classList.contains("cell")) {
+    const x = +el.dataset.x, y = +el.dataset.y;
+    if (canPlace(x, y, dragged.data.shape)) {
+      placeBlock(x, y);
       clearGhost();
       return;
     }
@@ -209,79 +217,83 @@ function endDrag(e){
 
   // ugyldig plassering → tilbake
   dragged._start.parent.insertBefore(dragged, dragged._start.next);
-  dragged=null;
+  dragged = null;
   clearGhost();
 }
 
 // ===== GAME =====
-function placeBlock(x,y){
-  const {shape,color}=dragged.data;
-  shape.forEach(([dx,dy])=>board[y+dy][x+dx]=color);
+function placeBlock(x, y) {
+  const { shape, color } = dragged.data;
+  shape.forEach(([dx, dy]) => board[y + dy][x + dx] = color);
   dragged.remove();
-  dragged=null;
+  dragged = null;
 
-  const lines=clearLines();
-  combo=lines?combo+1:1;
-  score+=shape.length*10+lines*lines*100+(lines?combo*150:0);
+  const lines = clearLines();
+  combo = lines ? combo + 1 : 1;
+  score += shape.length * 10 + lines * lines * 100 + (lines ? combo * 150 : 0);
 
-  redraw(); updateHUD();
+  redraw();
+  updateHUD();
 
-  if(!blocksDiv.children.length){
+  if (!blocksDiv.children.length) {
     drawBlocks();
-    if(!hasMoves()){
+    if (!hasMoves()) {
       boardDiv.classList.add("shake");
-      setTimeout(()=>alert("Game Over"),300);
-      setTimeout(resetGame,400);
+      setTimeout(() => alert("Game Over"), 300);
+      setTimeout(resetGame, 400);
     }
   }
 }
 
-function canPlace(x,y,shape){
-  return shape.every(([dx,dy])=>{
-    const nx=x+dx, ny=y+dy;
-    return nx>=0&&ny>=0&&nx<SIZE&&ny<SIZE&&!board[ny][nx];
+function canPlace(x, y, shape) {
+  return shape.every(([dx, dy]) => {
+    const nx = x + dx, ny = y + dy;
+    return nx >= 0 && ny >= 0 && nx < SIZE && ny < SIZE && !board[ny][nx];
   });
 }
 
-function clearLines(){
-  let count=0;
-  for(let y=0;y<SIZE;y++)
-    if(board[y].every(Boolean)){ board[y].fill(null); count++; }
+function clearLines() {
+  let count = 0;
+  for (let y = 0; y < SIZE; y++)
+    if (board[y].every(Boolean)) {
+      board[y].fill(null);
+      count++;
+    }
 
-  for(let x=0;x<SIZE;x++)
-    if(board.every(r=>r[x])){
-      for(let y=0;y<SIZE;y++) board[y][x]=null;
+  for (let x = 0; x < SIZE; x++)
+    if (board.every(r => r[x])) {
+      for (let y = 0; y < SIZE; y++) board[y][x] = null;
       count++;
     }
   return count;
 }
 
-function hasMoves(){
-  return [...blocksDiv.children].some(b=>{
-    for(let y=0;y<SIZE;y++)
-      for(let x=0;x<SIZE;x++)
-        if(canPlace(x,y,b.data.shape)) return true;
+function hasMoves() {
+  return [...blocksDiv.children].some(b => {
+    for (let y = 0; y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++)
+        if (canPlace(x, y, b.data.shape)) return true;
     return false;
   });
 }
 
-function redraw(){
-  let i=0;
-  for(let y=0;y<SIZE;y++)
-    for(let x=0;x<SIZE;x++)
-      boardDiv.children[i++].style.background=board[y][x]||"var(--cell)";
+function redraw() {
+  let i = 0;
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++)
+      boardDiv.children[i++].style.background = board[y][x] || "var(--cell)";
 }
 
-function updateHUD(){
-  document.getElementById("score").textContent=`Poeng: ${score}`;
-  document.getElementById("combo").textContent=`Combo: x${combo}`;
-  highscore=Math.max(score,highscore);
-  localStorage.highscore=highscore;
-  document.getElementById("highscore").textContent=`Highscore: ${highscore}`;
+function updateHUD() {
+  document.getElementById("score").textContent = `Poeng: ${score}`;
+  document.getElementById("combo").textContent = `Combo: x${combo}`;
+  highscore = Math.max(score, highscore);
+  localStorage.highscore = highscore;
+  document.getElementById("highscore").textContent = `Highscore: ${highscore}`;
 }
 
-function clearGhost(){
-  [...boardDiv.children].forEach(c=>c.classList.remove("ghost"));
+function clearGhost() {
+  [...boardDiv.children].forEach(c => c.classList.remove("ghost"));
 }
 
 resetGame();
