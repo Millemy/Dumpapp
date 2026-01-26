@@ -6,26 +6,20 @@
 <title>Block Puzzle</title>
 
 <style>
-:root{
-  --cell:#2a2a2a;
-}
+:root{ --cell:#2a2a2a; }
 
 body{
   margin:0;
   background:#111;
   color:#fff;
-  font-family:system-ui, sans-serif;
+  font-family:system-ui,sans-serif;
   display:flex;
   flex-direction:column;
   align-items:center;
   gap:10px;
 }
 
-#hud{
-  display:flex;
-  gap:20px;
-  margin-top:10px;
-}
+#hud{ display:flex; gap:20px; margin-top:10px; }
 
 #board{
   display:grid;
@@ -44,20 +38,14 @@ body{
   border-radius:6px;
 }
 
-.cell.ghost{
-  outline:2px dashed #fff;
-}
+.cell.ghost{ outline:2px dashed #fff; }
 
-#blocks{
-  display:flex;
-  gap:12px;
-  margin-bottom:20px;
-}
+#blocks{ display:flex; gap:12px; margin-bottom:20px; }
 
 .block{
   display:grid;
   gap:4px;
-  touch-action:none; /* VIKTIG for mobil */
+  touch-action:none;
 }
 
 .block-cell{
@@ -66,9 +54,7 @@ body{
   border-radius:6px;
 }
 
-.shake{
-  animation:shake .3s;
-}
+.shake{ animation:shake .3s; }
 
 @keyframes shake{
   0%{transform:translateX(0)}
@@ -92,14 +78,14 @@ body{
 <div id="blocks"></div>
 
 <script>
-const SIZE = 10;
+const SIZE=10;
 let board, score=0, combo=1, highscore=localStorage.highscore||0;
 let dragged=null;
 
-const boardDiv = document.getElementById("board");
-const blocksDiv = document.getElementById("blocks");
+const boardDiv=document.getElementById("board");
+const blocksDiv=document.getElementById("blocks");
 
-const SHAPES = [
+const SHAPES=[
  [[0,0],[1,0]],
  [[0,0],[1,0],[2,0]],
  [[0,0],[0,1],[1,1]],
@@ -110,16 +96,13 @@ const SHAPES = [
  [[0,0],[1,0],[2,0],[3,0],[4,0]]
 ];
 
-const randomColor = () =>
-  `hsl(${Math.random()*360},70%,60%)`;
+const randomColor=()=>`hsl(${Math.random()*360},70%,60%)`;
 
 // ===== INIT =====
 function resetGame(){
   board=Array.from({length:SIZE},()=>Array(SIZE).fill(null));
   score=0; combo=1;
-  initBoard();
-  drawBlocks();
-  updateHUD();
+  initBoard(); drawBlocks(); updateHUD();
 }
 
 function initBoard(){
@@ -163,17 +146,14 @@ function drawBlocks(){
   }
 }
 
-// ===== DRAG (MUS + TOUCH) =====
+// ===== DRAG =====
 function startDrag(e){
   e.preventDefault();
-  dragged = e.currentTarget;
+  dragged=e.currentTarget;
   dragged.setPointerCapture(e.pointerId);
 
-  const rect = dragged.getBoundingClientRect();
-  dragged._start = {
-    parent: dragged.parentElement,
-    next: dragged.nextSibling
-  };
+  const rect=dragged.getBoundingClientRect();
+  dragged._start={ parent:dragged.parentElement, next:dragged.nextSibling };
 
   dragged.style.position="fixed";
   dragged.style.left=rect.left+"px";
@@ -187,8 +167,8 @@ function startDrag(e){
 }
 
 function moveDrag(e){
-  dragged.style.left = e.clientX - dragged.offsetWidth/2 + "px";
-  dragged.style.top  = e.clientY - dragged.offsetHeight/2 + "px";
+  dragged.style.left=e.clientX-dragged.offsetWidth/2+"px";
+  dragged.style.top=e.clientY-dragged.offsetHeight/2+"px";
 
   clearGhost();
 
@@ -206,9 +186,18 @@ function moveDrag(e){
 function endDrag(e){
   document.removeEventListener("pointermove", moveDrag);
   document.removeEventListener("pointerup", endDrag);
+
+  dragged.releasePointerCapture(e.pointerId);
   dragged.style.pointerEvents="";
 
   const el=document.elementFromPoint(e.clientX,e.clientY);
+
+  // RESET POSISJON FØR PLASSERING (VIKTIG)
+  dragged.style.position="";
+  dragged.style.left="";
+  dragged.style.top="";
+  dragged.style.zIndex="";
+
   if(el?.classList.contains("cell")){
     const x=+el.dataset.x, y=+el.dataset.y;
     if(canPlace(x,y,dragged.data.shape)){
@@ -218,17 +207,13 @@ function endDrag(e){
     }
   }
 
-  // reset
-  dragged.style.position="";
-  dragged.style.left="";
-  dragged.style.top="";
-  dragged.style.zIndex="";
+  // ugyldig plassering → tilbake
   dragged._start.parent.insertBefore(dragged, dragged._start.next);
   dragged=null;
   clearGhost();
 }
 
-// ===== GAMELOGIKK =====
+// ===== GAME =====
 function placeBlock(x,y){
   const {shape,color}=dragged.data;
   shape.forEach(([dx,dy])=>board[y+dy][x+dx]=color);
@@ -236,11 +221,10 @@ function placeBlock(x,y){
   dragged=null;
 
   const lines=clearLines();
-  combo = lines? combo+1 : 1;
-  score += shape.length*10 + lines*lines*100 + (lines?combo*150:0);
+  combo=lines?combo+1:1;
+  score+=shape.length*10+lines*lines*100+(lines?combo*150:0);
 
-  redraw();
-  updateHUD();
+  redraw(); updateHUD();
 
   if(!blocksDiv.children.length){
     drawBlocks();
@@ -255,16 +239,14 @@ function placeBlock(x,y){
 function canPlace(x,y,shape){
   return shape.every(([dx,dy])=>{
     const nx=x+dx, ny=y+dy;
-    return nx>=0 && ny>=0 && nx<SIZE && ny<SIZE && !board[ny][nx];
+    return nx>=0&&ny>=0&&nx<SIZE&&ny<SIZE&&!board[ny][nx];
   });
 }
 
 function clearLines(){
   let count=0;
   for(let y=0;y<SIZE;y++)
-    if(board[y].every(Boolean)){
-      board[y].fill(null); count++;
-    }
+    if(board[y].every(Boolean)){ board[y].fill(null); count++; }
 
   for(let x=0;x<SIZE;x++)
     if(board.every(r=>r[x])){
@@ -287,8 +269,7 @@ function redraw(){
   let i=0;
   for(let y=0;y<SIZE;y++)
     for(let x=0;x<SIZE;x++)
-      boardDiv.children[i++].style.background=
-        board[y][x] || "var(--cell)";
+      boardDiv.children[i++].style.background=board[y][x]||"var(--cell)";
 }
 
 function updateHUD(){
