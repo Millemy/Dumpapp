@@ -88,6 +88,7 @@ let score = 0;
 let combo = 1;
 let highscore = Number(localStorage.highscore || 0);
 let dragged = null;
+let dragOffset = {x:0,y:0};
 
 const boardDiv = document.getElementById("board");
 const blocksDiv = document.getElementById("blocks");
@@ -155,13 +156,6 @@ function drawBlocks(){
 
 /* ================= HELPERS ================= */
 
-function getShapeOffset(shape){
-  return {
-    minX: Math.min(...shape.map(p=>p[0])),
-    minY: Math.min(...shape.map(p=>p[1]))
-  };
-}
-
 function getCellFromPointer(px,py){
   const r=boardDiv.getBoundingClientRect();
   const x=Math.floor((px-r.left)/STEP);
@@ -187,12 +181,17 @@ function startDrag(e){
   dragged=e.currentTarget;
   dragged.setPointerCapture(e.pointerId);
 
-  const r=dragged.getBoundingClientRect();
+  const rect=dragged.getBoundingClientRect();
+
+  // 🔑 Beregn offset i grid-koordinater
+  dragOffset.x=Math.round((e.clientX-rect.left)/STEP);
+  dragOffset.y=Math.round((e.clientY-rect.top)/STEP);
+
   dragged._home={parent:dragged.parentElement,next:dragged.nextSibling};
 
   dragged.style.position="fixed";
-  dragged.style.left=r.left+"px";
-  dragged.style.top=r.top+"px";
+  dragged.style.left=rect.left+"px";
+  dragged.style.top=rect.top+"px";
   dragged.style.zIndex=1000;
   dragged.style.pointerEvents="none";
 
@@ -210,9 +209,8 @@ function moveDrag(e){
   const cell=getCellFromPointer(e.clientX,e.clientY);
   if(!cell) return;
 
-  const {minX,minY}=getShapeOffset(dragged.data.shape);
-  const px=cell.x-minX;
-  const py=cell.y-minY;
+  const px=cell.x-dragOffset.x;
+  const py=cell.y-dragOffset.y;
 
   if(!canPlace(px,py,dragged.data.shape)) return;
 
@@ -228,14 +226,14 @@ function endDrag(e){
   dragged.releasePointerCapture(e.pointerId);
 
   const cell=getCellFromPointer(e.clientX,e.clientY);
+
   dragged.style.position="";
   dragged.style.pointerEvents="";
   dragged.style.zIndex="";
 
   if(cell){
-    const {minX,minY}=getShapeOffset(dragged.data.shape);
-    const px=cell.x-minX;
-    const py=cell.y-minY;
+    const px=cell.x-dragOffset.x;
+    const py=cell.y-dragOffset.y;
 
     if(canPlace(px,py,dragged.data.shape)){
       placeBlock(px,py);
