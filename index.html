@@ -88,7 +88,6 @@ let score = 0;
 let combo = 1;
 let highscore = Number(localStorage.highscore || 0);
 let dragged = null;
-let dragOffset = {x:0,y:0};
 
 const boardDiv = document.getElementById("board");
 const blocksDiv = document.getElementById("blocks");
@@ -181,17 +180,12 @@ function startDrag(e){
   dragged=e.currentTarget;
   dragged.setPointerCapture(e.pointerId);
 
-  const rect=dragged.getBoundingClientRect();
-
-  // 🔑 Beregn offset i grid-koordinater
-  dragOffset.x=Math.round((e.clientX-rect.left)/STEP);
-  dragOffset.y=Math.round((e.clientY-rect.top)/STEP);
-
+  const r=dragged.getBoundingClientRect();
   dragged._home={parent:dragged.parentElement,next:dragged.nextSibling};
 
   dragged.style.position="fixed";
-  dragged.style.left=rect.left+"px";
-  dragged.style.top=rect.top+"px";
+  dragged.style.left=r.left+"px";
+  dragged.style.top=r.top+"px";
   dragged.style.zIndex=1000;
   dragged.style.pointerEvents="none";
 
@@ -209,13 +203,10 @@ function moveDrag(e){
   const cell=getCellFromPointer(e.clientX,e.clientY);
   if(!cell) return;
 
-  const px=cell.x-dragOffset.x;
-  const py=cell.y-dragOffset.y;
-
-  if(!canPlace(px,py,dragged.data.shape)) return;
+  if(!canPlace(cell.x,cell.y,dragged.data.shape)) return;
 
   dragged.data.shape.forEach(([dx,dy])=>{
-    boardDiv.children[(py+dy)*SIZE+(px+dx)].classList.add("ghost");
+    boardDiv.children[(cell.y+dy)*SIZE+(cell.x+dx)].classList.add("ghost");
   });
 }
 
@@ -231,15 +222,10 @@ function endDrag(e){
   dragged.style.pointerEvents="";
   dragged.style.zIndex="";
 
-  if(cell){
-    const px=cell.x-dragOffset.x;
-    const py=cell.y-dragOffset.y;
-
-    if(canPlace(px,py,dragged.data.shape)){
-      placeBlock(px,py);
-      clearGhost();
-      return;
-    }
+  if(cell && canPlace(cell.x,cell.y,dragged.data.shape)){
+    placeBlock(cell.x,cell.y);
+    clearGhost();
+    return;
   }
 
   dragged._home.parent.insertBefore(dragged,dragged._home.next);
