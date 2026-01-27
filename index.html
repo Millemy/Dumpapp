@@ -119,12 +119,10 @@ function resetGame(){
 
 function initBoard(){
   boardDiv.innerHTML="";
-  for(let y=0;y<SIZE;y++){
-    for(let x=0;x<SIZE;x++){
-      const c=document.createElement("div");
-      c.className="cell";
-      boardDiv.appendChild(c);
-    }
+  for(let i=0;i<SIZE*SIZE;i++){
+    const c=document.createElement("div");
+    c.className="cell";
+    boardDiv.appendChild(c);
   }
 }
 
@@ -139,7 +137,6 @@ function drawBlocks(){
     block.data={shape,color:randomColor()};
 
     const maxX=Math.max(...shape.map(p=>p[0]));
-    const maxY=Math.max(...shape.map(p=>p[1]));
     block.style.gridTemplateColumns=`repeat(${maxX+1},${CELL}px)`;
 
     shape.forEach(([x,y])=>{
@@ -158,10 +155,17 @@ function drawBlocks(){
 
 /* ================= HELPERS ================= */
 
+function getShapeOffset(shape){
+  return {
+    minX: Math.min(...shape.map(p=>p[0])),
+    minY: Math.min(...shape.map(p=>p[1]))
+  };
+}
+
 function getCellFromPointer(px,py){
   const r=boardDiv.getBoundingClientRect();
-  const x=Math.floor((px-r.left)/(STEP));
-  const y=Math.floor((py-r.top)/(STEP));
+  const x=Math.floor((px-r.left)/STEP);
+  const y=Math.floor((py-r.top)/STEP);
   if(x<0||y<0||x>=SIZE||y>=SIZE) return null;
   return {x,y};
 }
@@ -192,7 +196,6 @@ function startDrag(e){
   dragged.style.zIndex=1000;
   dragged.style.pointerEvents="none";
 
-  moveDrag(e);
   document.addEventListener("pointermove",moveDrag);
   document.addEventListener("pointerup",endDrag);
 }
@@ -207,11 +210,14 @@ function moveDrag(e){
   const cell=getCellFromPointer(e.clientX,e.clientY);
   if(!cell) return;
 
-  const {x,y}=cell;
-  if(!canPlace(x,y,dragged.data.shape)) return;
+  const {minX,minY}=getShapeOffset(dragged.data.shape);
+  const px=cell.x-minX;
+  const py=cell.y-minY;
+
+  if(!canPlace(px,py,dragged.data.shape)) return;
 
   dragged.data.shape.forEach(([dx,dy])=>{
-    boardDiv.children[(y+dy)*SIZE+(x+dx)].classList.add("ghost");
+    boardDiv.children[(py+dy)*SIZE+(px+dx)].classList.add("ghost");
   });
 }
 
@@ -222,15 +228,20 @@ function endDrag(e){
   dragged.releasePointerCapture(e.pointerId);
 
   const cell=getCellFromPointer(e.clientX,e.clientY);
-
   dragged.style.position="";
   dragged.style.pointerEvents="";
   dragged.style.zIndex="";
 
-  if(cell && canPlace(cell.x,cell.y,dragged.data.shape)){
-    placeBlock(cell.x,cell.y);
-    clearGhost();
-    return;
+  if(cell){
+    const {minX,minY}=getShapeOffset(dragged.data.shape);
+    const px=cell.x-minX;
+    const py=cell.y-minY;
+
+    if(canPlace(px,py,dragged.data.shape)){
+      placeBlock(px,py);
+      clearGhost();
+      return;
+    }
   }
 
   dragged._home.parent.insertBefore(dragged,dragged._home.next);
@@ -285,7 +296,6 @@ function drawBoard(){
 }
 
 function updateHUD(){
-  score=Math.max(score,0);
   document.getElementById("score").textContent="Poeng: "+score;
   document.getElementById("combo").textContent="Combo: x"+combo;
 
